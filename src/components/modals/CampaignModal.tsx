@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useRef } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { X, ImagePlus, Trash2 } from 'lucide-react'
@@ -11,6 +11,7 @@ const schema = z.object({
   startedAt: z.string().min(1, 'Informe a data'),
   description: z.string().max(500).optional(),
   status: z.enum(['active', 'inactive', 'finished']).optional(),
+  imageDataUrl: z.string().optional(),
 })
 
 type FormData = z.infer<typeof schema>
@@ -25,21 +26,21 @@ export default function CampaignModal({ open, onClose, campaign }: Props) {
   const today = new Date().toISOString().split('T')[0]
   const isEdit = !!campaign
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [imageDataUrl, setImageDataUrl] = useState<string | undefined>()
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', startedAt: today, description: '', status: 'active' },
+    defaultValues: { name: '', startedAt: today, description: '', status: 'active', imageDataUrl: undefined },
   })
+
+  const imageDataUrl = useWatch({ control, name: 'imageDataUrl' })
 
   useEffect(() => {
     if (open) {
       reset(
         campaign
-          ? { name: campaign.name, startedAt: campaign.startedAt, description: campaign.description ?? '', status: campaign.status }
-          : { name: '', startedAt: today, description: '', status: 'active' }
+          ? { name: campaign.name, startedAt: campaign.startedAt, description: campaign.description ?? '', status: campaign.status, imageDataUrl: campaign.imageDataUrl }
+          : { name: '', startedAt: today, description: '', status: 'active', imageDataUrl: undefined }
       )
-      setImageDataUrl(campaign?.imageDataUrl)
     }
   }, [open, campaign, reset, today])
 
@@ -47,7 +48,7 @@ export default function CampaignModal({ open, onClose, campaign }: Props) {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => setImageDataUrl(reader.result as string)
+    reader.onload = () => setValue('imageDataUrl', reader.result as string)
     reader.readAsDataURL(file)
     e.target.value = ''
   }
@@ -57,7 +58,7 @@ export default function CampaignModal({ open, onClose, campaign }: Props) {
       name: data.name,
       startedAt: data.startedAt,
       description: data.description || undefined,
-      imageDataUrl,
+      imageDataUrl: data.imageDataUrl,
     }
     if (isEdit && campaign) {
       await updateCampaign(campaign.id, { ...payload, status: data.status })
@@ -82,16 +83,11 @@ export default function CampaignModal({ open, onClose, campaign }: Props) {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="overflow-y-auto flex flex-col gap-4 p-5">
-          {/* Image upload */}
           <div>
             <label className="block text-sm text-zinc-400 mb-2">Imagem da campanha</label>
             {imageDataUrl ? (
               <div className="relative rounded-xl overflow-hidden">
-                <img
-                  src={imageDataUrl}
-                  alt="Capa da campanha"
-                  className="w-full h-36 object-cover"
-                />
+                <img src={imageDataUrl} alt="Capa da campanha" className="w-full h-36 object-cover" />
                 <div className="absolute inset-0 flex items-center justify-center gap-2 bg-zinc-950/60 opacity-0 hover:opacity-100 transition-opacity">
                   <button
                     type="button"
@@ -102,7 +98,7 @@ export default function CampaignModal({ open, onClose, campaign }: Props) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setImageDataUrl(undefined)}
+                    onClick={() => setValue('imageDataUrl', undefined)}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/80 text-red-300 text-xs rounded-lg hover:bg-red-900 transition-colors"
                   >
                     <Trash2 size={14} /> Remover
@@ -119,13 +115,7 @@ export default function CampaignModal({ open, onClose, campaign }: Props) {
                 <span className="text-xs">Clique para adicionar uma imagem</span>
               </button>
             )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageChange}
-            />
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
           </div>
 
           <div>

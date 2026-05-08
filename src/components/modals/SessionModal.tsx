@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { X } from 'lucide-react'
@@ -25,12 +25,12 @@ export default function SessionModal({ open, onClose, campaignId }: Props) {
   const [characters, setCharacters] = useState<Character[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
-  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, control, reset, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { sessionDate: today, xpTotal: 0, summary: '' },
   })
 
-  const xpTotal = watch('xpTotal') || 0
+  const xpTotal = useWatch({ control, name: 'xpTotal' }) || 0
 
   useEffect(() => {
     if (!open) return

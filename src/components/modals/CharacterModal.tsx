@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useRef } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { X, ImagePlus, Trash2, User } from 'lucide-react'
@@ -10,6 +10,7 @@ const schema = z.object({
   playerName: z.string().min(1, 'Obrigatório'),
   characterName: z.string().min(1, 'Obrigatório'),
   xpInitial: z.number().min(0, 'Mínimo 0'),
+  imageDataUrl: z.string().optional(),
 })
 
 type FormData = z.infer<typeof schema>
@@ -24,21 +25,21 @@ interface Props {
 export default function CharacterModal({ open, onClose, campaignId, character }: Props) {
   const isEdit = !!character
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [imageDataUrl, setImageDataUrl] = useState<string | undefined>()
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { playerName: '', characterName: '', xpInitial: 0 },
+    defaultValues: { playerName: '', characterName: '', xpInitial: 0, imageDataUrl: undefined },
   })
+
+  const imageDataUrl = useWatch({ control, name: 'imageDataUrl' })
 
   useEffect(() => {
     if (open) {
       reset(
         character
-          ? { playerName: character.playerName, characterName: character.characterName, xpInitial: character.xpInitial }
-          : { playerName: '', characterName: '', xpInitial: 0 }
+          ? { playerName: character.playerName, characterName: character.characterName, xpInitial: character.xpInitial, imageDataUrl: character.imageDataUrl }
+          : { playerName: '', characterName: '', xpInitial: 0, imageDataUrl: undefined }
       )
-      setImageDataUrl(character?.imageDataUrl)
     }
   }, [open, character, reset])
 
@@ -46,7 +47,7 @@ export default function CharacterModal({ open, onClose, campaignId, character }:
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => setImageDataUrl(reader.result as string)
+    reader.onload = () => setValue('imageDataUrl', reader.result as string)
     reader.readAsDataURL(file)
     e.target.value = ''
   }
@@ -57,10 +58,10 @@ export default function CharacterModal({ open, onClose, campaignId, character }:
         playerName: data.playerName,
         characterName: data.characterName,
         xpInitial: data.xpInitial,
-        imageDataUrl,
+        imageDataUrl: data.imageDataUrl,
       })
     } else {
-      await createCharacter({ campaignId, ...data, imageDataUrl })
+      await createCharacter({ campaignId, playerName: data.playerName, characterName: data.characterName, xpInitial: data.xpInitial, imageDataUrl: data.imageDataUrl })
     }
     onClose()
   }
@@ -80,15 +81,10 @@ export default function CharacterModal({ open, onClose, campaignId, character }:
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="overflow-y-auto flex flex-col gap-4 p-5">
-          {/* Avatar upload */}
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               {imageDataUrl ? (
-                <img
-                  src={imageDataUrl}
-                  alt="Avatar"
-                  className="w-28 h-28 rounded-xl object-cover"
-                />
+                <img src={imageDataUrl} alt="Avatar" className="w-28 h-28 rounded-xl object-cover" />
               ) : (
                 <div className="w-28 h-28 rounded-xl bg-zinc-800 border border-dashed border-zinc-700 flex items-center justify-center text-zinc-600">
                   <User size={32} />
@@ -107,7 +103,7 @@ export default function CharacterModal({ open, onClose, campaignId, character }:
               {imageDataUrl && (
                 <button
                   type="button"
-                  onClick={() => setImageDataUrl(undefined)}
+                  onClick={() => setValue('imageDataUrl', undefined)}
                   className="flex items-center gap-2 px-3 py-1.5 text-red-400 hover:text-red-300 text-sm transition-colors"
                 >
                   <Trash2 size={15} />
@@ -115,13 +111,7 @@ export default function CharacterModal({ open, onClose, campaignId, character }:
                 </button>
               )}
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageChange}
-            />
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
           </div>
 
           <div>
